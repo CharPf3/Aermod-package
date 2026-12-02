@@ -210,6 +210,7 @@ def prepare_surface_station(
                 file_url,
                 download_directory,
                 show_progress=show_progress,
+                label=str(year),
             )
             prepared_stem = (
                 f"{rank:02d}_"
@@ -337,19 +338,15 @@ def prepare_upper_air_station(
     filename, file_url = build_upper_air_file(
         station["igra_id"]
     )
+    # NOAA offers each station's whole history as one file only.
     downloaded_path = download_file(
         file_url,
         download_directory,
         show_progress=show_progress,
+        label="all years on record",
     )
 
     validate_upper_air_download(downloaded_path)
-
-    if show_progress:
-        print(
-            f"    Writing {years[0]}-{years[-1]} from the station's "
-            f"full record..."
-        )
 
     station_name = format_station_name(
         station["station_name"]
@@ -404,7 +401,8 @@ def prepare_upper_air_stations(
         if show_progress:
             print(
                 f"Upper-air station {len(prepared_stations) + 1} "
-                f"of {station_count}: {station['station_name']}"
+                f"of {station_count}: {station['station_name']}, "
+                f"{station['state']}"
             )
 
         try:
@@ -654,68 +652,37 @@ def download_site_inputs(
     }
 
 
-def site_summary_lines(site_inputs):
-    """Describe what was selected and where each file was saved."""
-    lines = ["Surface stations:"]
+def station_lines(stations, skipped_stations):
+    """List stations by distance, then any skipped, in plain words."""
+    lines = [
+        f"  {rank}. {station['station_name']}, {station['state']}: "
+        f"{station['distance_miles']:.1f} miles"
+        for rank, station in enumerate(stations, start=1)
+    ]
 
-    for station in site_inputs["skipped_surface_stations"]:
+    for station in skipped_stations:
         lines.append(
-            f"   Skipped {station['station_name']}, "
+            f"     Skipped {station['station_name']}, "
             f"{station['state']}: {station['reason']}"
         )
 
-    for station in site_inputs["surface_stations"]:
-        lines.append(
-            f"{station['rank']}. "
-            f"{station['station_name']}, "
-            f"{station['state']}: "
-            f"{station['distance_miles']:.1f} miles "
-            f"(WBAN {station['wban']})"
-        )
-
-        for prepared_path in station["prepared_paths"].values():
-            lines.append(f"   {prepared_path}")
-
-    lines.append("")
-    lines.append("Upper-air stations:")
-
-    for station in site_inputs["skipped_upper_air_stations"]:
-        lines.append(
-            f"   Skipped {station['station_name']}: "
-            f"{station['reason']}"
-        )
-
-    for station in site_inputs["upper_air_stations"]:
-        lines.append(
-            f"{station['rank']}. "
-            f"{station['station_name']}: "
-            f"{station['distance_miles']:.1f} miles "
-            f"({station['igra_id']})"
-        )
-
-        for year, prepared_path in (
-            station["prepared_paths"].items()
-        ):
-            lines.append(
-                f"   {prepared_path} "
-                f"({station['sounding_counts'][year]} soundings)"
-            )
-
-    west, south, east, north = site_inputs["terrain_bounding_box"]
-
-    lines.append("")
-    lines.append("Terrain (10 m detail):")
-
-    for file_details in site_inputs["terrain_files"]:
-        lines.append(f"   {file_details['file_path']}")
-
-    # Four decimal places is about 10 m, the same as the terrain detail.
-    lines.append(
-        f"   Covers longitude {west:.4f} to {east:.4f}, "
-        f"latitude {south:.4f} to {north:.4f}"
-    )
-
     return lines
+
+
+def site_summary_lines(site_inputs):
+    """Describe which stations were used, and any that were skipped."""
+    return [
+        "Surface stations:",
+        *station_lines(
+            site_inputs["surface_stations"],
+            site_inputs["skipped_surface_stations"],
+        ),
+        "Upper-air stations (weather balloons):",
+        *station_lines(
+            site_inputs["upper_air_stations"],
+            site_inputs["skipped_upper_air_stations"],
+        ),
+    ]
 
 
 if __name__ == "__main__":

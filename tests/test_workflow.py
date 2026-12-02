@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from autoaermod.upper_air_data import load_upper_air_stations
 from autoaermod.workflow import (
     check_requested_years,
     download_site_inputs,
@@ -211,27 +212,52 @@ class TerrainOutputTests(unittest.TestCase):
                     expected_names,
                 )
 
-    def test_summary_rounds_terrain_edges(self):
+
+class SummaryTests(unittest.TestCase):
+    def test_lists_stations_by_name_and_distance_only(self):
         lines = site_summary_lines({
-            "skipped_surface_stations": [],
-            "skipped_upper_air_stations": [],
-            "surface_stations": [],
-            "upper_air_stations": [],
-            "terrain_bounding_box": (
-                -79.9976207233231,
-                40.20994198713386,
-                -79.7623792766769,
-                40.39005660661341,
-            ),
-            "terrain_files": [
-                {"file_path": Path("terrain/terrain_10m.tif")}
+            "surface_stations": [
+                {**STATIONS[0], "distance_miles": 0.3},
             ],
+            "skipped_surface_stations": [
+                {**STATIONS[1], "reason": "no data for 2024"},
+            ],
+            "upper_air_stations": [
+                {
+                    "igra_id": "USM00072251",
+                    "station_name": "Corpus Christi",
+                    "state": "TX",
+                    "distance_miles": 0.9,
+                },
+            ],
+            "skipped_upper_air_stations": [],
         })
 
-        self.assertIn(
-            "   Covers longitude -79.9976 to -79.7624, "
-            "latitude 40.2099 to 40.3901",
+        self.assertEqual(
             lines,
+            [
+                "Surface stations:",
+                "  1. Corpus Christi, TX: 0.3 miles",
+                "     Skipped Kingsville, TX: no data for 2024",
+                "Upper-air stations (weather balloons):",
+                "  1. Corpus Christi, TX: 0.9 miles",
+            ],
+        )
+
+    def test_tidies_upper_air_station_names(self):
+        with TemporaryDirectory() as temporary_directory:
+            station_list = Path(temporary_directory) / "stations.txt"
+            station_list.write_text(
+                "USM00072520  40.5167  -80.2167  361.0 PA "
+                "PITTSBURGH/GREATER PITTSBURGH  1948 2026  60751\n",
+                encoding="utf-8",
+            )
+
+            stations = load_upper_air_stations(station_list, 2022, 2024)
+
+        self.assertEqual(
+            (stations[0]["station_name"], stations[0]["state"]),
+            ("Pittsburgh", "PA"),
         )
 
 

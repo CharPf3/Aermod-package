@@ -70,6 +70,7 @@ FAKE_PLAN = {
     "surface_stations": [],
     "skipped_surface_stations": [],
     "upper_air_stations": [],
+    "skipped_upper_air_stations": [],
 }
 
 FAKE_SITE_INPUTS = {
@@ -135,7 +136,7 @@ class MainTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
 
             self.assertIn("Site: Corpus Christi Plant", summary)
-            self.assertIn("Surface data format: GHCNh", summary)
+            self.assertNotIn("--surface-format", summary)
             self.assertIn("--years 2020-2024", summary)
             self.assertIn("--terrain-radius-km 75", summary)
 

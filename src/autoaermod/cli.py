@@ -22,6 +22,7 @@ from .workflow import (
     format_station_name,
     plan_site_inputs,
     site_summary_lines,
+    station_lines,
 )
 
 
@@ -30,11 +31,6 @@ from .workflow import (
 MAX_NEAREST_STATION_MILES = 250
 
 SUMMARY_FILENAME = "run_summary.txt"
-
-SURFACE_FORMAT_NAMES = {
-    "ghcnh": "GHCNh",
-    "isd": "ISD",
-}
 
 
 # Input checks shared by command-line options and prompts
@@ -366,7 +362,7 @@ def collect_settings(arguments, surface_stations, interactive):
     )
 
     upper_air_station_count = arguments.upper_air_stations or ask(
-        "Number of upper-air stations: ",
+        "Number of upper-air (weather balloon) stations: ",
         parse_station_count,
     )
 
@@ -405,7 +401,13 @@ def equivalent_command(settings):
         "--terrain-radius-km", f"{settings['terrain_radius_km']:g}",
         "--surface-stations", str(settings["surface_station_count"]),
         "--upper-air-stations", str(settings["upper_air_station_count"]),
-        "--surface-format", settings["surface_format"],
+    ]
+
+    # The default format needs no mention.
+    if settings["surface_format"] != "ghcnh":
+        parts += ["--surface-format", settings["surface_format"]]
+
+    parts += [
         "--output", str(settings["output_directory"]),
         "--yes",
     ]
@@ -418,47 +420,41 @@ def settings_lines(settings):
     radius_km = settings["terrain_radius_km"]
     site_label = settings["site"] or "(unnamed)"
 
-    return [
+    lines = [
         f"Site: {site_label} "
         f"({settings['latitude']}, {settings['longitude']})",
         f"Years: "
         f"{format_years(settings['first_year'], settings['last_year'])}",
-        f"Surface data format: "
-        f"{SURFACE_FORMAT_NAMES[settings['surface_format']]}",
         f"Terrain: {radius_km:g} km radius "
         f"({2 * radius_km:g} x {2 * radius_km:g} km square), "
         f"10 m detail",
         f"Output folder: {settings['output_directory']}",
     ]
 
+    # Only someone who chose the older format needs reminding of it.
+    if settings["surface_format"] == "isd":
+        lines.insert(
+            2,
+            "Surface data: older ISD format, for AERMET before 26135",
+        )
+
+    return lines
+
 
 def plan_lines(plan, settings):
     """Describe the planned stations and download before confirming."""
     lines = settings_lines(settings)
     lines.append("")
-    lines.append("Surface stations (nearest with files for every year):")
-
-    for rank, station in enumerate(plan["surface_stations"], start=1):
-        lines.append(
-            f"  {rank}. {station['station_name']}, {station['state']}: "
-            f"{station['distance_miles']:.1f} miles "
-            f"(WBAN {station['wban']})"
-        )
-
-    for station in plan["skipped_surface_stations"]:
-        lines.append(
-            f"     Skipped {station['station_name']}, "
-            f"{station['state']}: {station['reason']}"
-        )
-
-    lines.append("Upper-air stations:")
-
-    for rank, station in enumerate(plan["upper_air_stations"], start=1):
-        lines.append(
-            f"  {rank}. {station['station_name']}: "
-            f"{station['distance_miles']:.1f} miles "
-            f"({station['igra_id']})"
-        )
+    lines.append("Surface stations (nearest with data for every year):")
+    lines += station_lines(
+        plan["surface_stations"],
+        plan["skipped_surface_stations"],
+    )
+    lines.append("Upper-air stations (weather balloons):")
+    lines += station_lines(
+        plan["upper_air_stations"],
+        plan["skipped_upper_air_stations"],
+    )
 
     terrain_megabytes = estimate_terrain_megabytes(
         settings["latitude"],
@@ -565,9 +561,8 @@ def main(argv=None):
         print("\nCancelled.", file=sys.stderr)
         return 130
 
-    print()
-    print("\n".join(site_summary_lines(site_inputs)))
-    print(f"\nSettings and file list saved to {summary_path}")
+    print(f"\nDone. Files saved to {settings['output_directory']}")
+    print(f"Settings and stations are recorded in {summary_path.name}")
 
     return 0
 

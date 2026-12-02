@@ -67,8 +67,14 @@ def load_upper_air_stations(
                     line[31:37]
                 ),
                 "state": line[38:40].strip(),
+                # "PITTSBURGH/GREATER PITTSBURGH" becomes "Pittsburgh";
+                # the state is kept separately, as for surface stations.
                 "station_name": (
-                    line[41:71].strip()
+                    line[41:71]
+                    .split("/")[0]
+                    .split(";")[0]
+                    .strip()
+                    .title()
                 ),
                 "start_year": start_year,
                 "end_year": end_year,
