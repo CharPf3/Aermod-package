@@ -7,7 +7,10 @@ from unittest.mock import MagicMock, patch
 
 import requests
 
-from autoaermod.file_download import download_file
+from autoaermod.file_download import (
+    download_file,
+    remote_file_exists,
+)
 
 
 FILE_URL = "https://example.com/data/station.gz"
@@ -85,6 +88,33 @@ class DownloadFileTests(unittest.TestCase):
                     / "station.gz"
                 ).exists()
             )
+
+
+class RemoteFileExistsTests(unittest.TestCase):
+    @patch("autoaermod.file_download.requests.head")
+    def test_found_and_missing_files(self, mock_head):
+        for status_code, expected in ((200, True), (404, False)):
+            with self.subTest(status_code=status_code):
+                mock_head.return_value = MagicMock(
+                    status_code=status_code
+                )
+
+                self.assertIs(
+                    remote_file_exists(FILE_URL),
+                    expected,
+                )
+
+    @patch("autoaermod.file_download.requests.head")
+    def test_server_error_is_not_treated_as_missing(self, mock_head):
+        # An outage must not look like "this station has no data".
+        response = MagicMock(status_code=503)
+        response.raise_for_status.side_effect = requests.HTTPError(
+            "503 Server Error"
+        )
+        mock_head.return_value = response
+
+        with self.assertRaises(requests.HTTPError):
+            remote_file_exists(FILE_URL)
 
 
 if __name__ == "__main__":

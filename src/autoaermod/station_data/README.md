@@ -7,6 +7,7 @@
 The CSV contains:
 
 - `wban`: five-digit WBAN station identifier
+- `ghcnh_id`: the station's identifier in NOAA's Global Historical Climatology Network hourly (GHCNh) data, described below
 - `station_name`: station name shown to the user
 - `state`: state or territory abbreviation
 - `latitude`: station latitude in decimal degrees
@@ -33,9 +34,21 @@ The following station-name cleanup does not change station identifiers or coordi
 - Combined the continued name `Wilkes-Barre/Scranton/Avoca` onto one line.
 - Replaced curly apostrophes with plain apostrophes for consistent text encoding.
 
+## GHCNh identifiers
+
+NOAA stopped updating its Integrated Surface Dataset (ISD) in August 2025 and replaced it with GHCNh, which also includes past years. AERMET reads GHCNh starting with version 26135.
+
+GHCNh names National Weather Service stations with a country code, `W000`, and the WBAN, so the `ghcnh_id` column is built from each row's WBAN:
+
+- U.S. states: `US` (Corpus Christi, WBAN 12924, is `USW00012924`)
+- Puerto Rico: `RQ` (San Juan is `RQW00011641`)
+- Guam: `GQ` (Guam is `GQW00041415`)
+
+On December 1, 2026, every identifier was checked against NOAA's [GHCNh station list](https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh-station-list.txt). All match except **Boulder/Denver (WBAN 94018)**, which has no GHCNh record. The row is kept for ISD use, and GHCNh searches skip it because no file exists.
+
 ## Limitation
 
-Inclusion in this CSV does not guarantee that a station has ISD-Lite data for every year. The download workflow must check NOAA's ISD-Lite directory for the requested year before presenting or downloading a file.
+Inclusion in this CSV does not guarantee that a station has data for every year. The download workflow checks that a file exists for each requested year before downloading, then rejects any file missing a month of observations.
 
 # Upper-air station data
 

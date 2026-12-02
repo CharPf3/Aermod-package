@@ -5,6 +5,22 @@ from pathlib import Path
 import requests
 
 
+def remote_file_exists(file_url):
+    """Return whether a URL points to a file, without downloading it."""
+    response = requests.head(
+        file_url,
+        allow_redirects=True,
+        timeout=30,
+    )
+
+    if response.status_code == 404:
+        return False
+
+    response.raise_for_status()
+
+    return True
+
+
 def download_file(
     file_url,
     destination_directory,
