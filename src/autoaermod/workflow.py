@@ -54,6 +54,9 @@ def format_station_name(station_name):
     short_name = station_name.split("/")[0]
     short_name = short_name.split(";")[0]
 
+    # Drop apostrophes first so "Int'l" becomes "Intl", not "IntL".
+    short_name = short_name.replace("'", "")
+
     return "".join(
         character
         for character in short_name.title()

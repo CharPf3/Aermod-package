@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from autoaermod.workflow import (
     check_requested_years,
+    format_station_name,
     iter_available_surface_stations,
     prepare_surface_stations,
 )
@@ -39,6 +40,25 @@ STATIONS = [
         "longitude": "-96.93",
     },
 ]
+
+
+class StationNameTests(unittest.TestCase):
+    def test_file_names_from_real_station_names(self):
+        cases = {
+            "Corpus Christi": "CorpusChristi",
+            "Denver (Stapleton Int'l Airp)": "DenverStapletonIntlAirp",
+            "Chicago O'Hare AP": "ChicagoOhareAp",
+            "Wilkes-Barre/Scranton/Avoca": "WilkesBarre",
+            "CORPUS CHRISTI/INT.; TX.": "CorpusChristi",
+            "GRAND JUNCTION/WALKER FIELD; C": "GrandJunction",
+        }
+
+        for station_name, expected in cases.items():
+            with self.subTest(station_name=station_name):
+                self.assertEqual(
+                    format_station_name(station_name),
+                    expected,
+                )
 
 
 class RequestedYearTests(unittest.TestCase):

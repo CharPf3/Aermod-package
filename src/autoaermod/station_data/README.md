@@ -32,6 +32,7 @@ The following station-name cleanup does not change station identifiers or coordi
 
 - Removed trailing pairing slashes from Arcata and Tallahassee.
 - Combined the continued name `Wilkes-Barre/Scranton/Avoca` onto one line.
+- Restored `Denver` to `Denver (Stapleton Int'l Airp)` (WBAN 23062), which had been transcribed as `(Stapleton Int'l Airp)` alone. NOAA's [ISD station history](https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv) lists WBAN 23062 as a Denver station.
 - Replaced curly apostrophes with plain apostrophes for consistent text encoding.
 
 ## GHCNh identifiers
