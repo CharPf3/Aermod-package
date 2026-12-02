@@ -6,9 +6,9 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from file_extraction import extract_archive
-from surface_data import validate_isd_contents
-from upper_air_data import validate_upper_air_contents
+from autoaermod.file_extraction import extract_archive
+from autoaermod.surface_data import validate_isd_contents
+from autoaermod.upper_air_data import validate_upper_air_contents
 
 
 class FileExtractionTests(unittest.TestCase):

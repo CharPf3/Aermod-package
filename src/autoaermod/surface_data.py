@@ -6,7 +6,7 @@ from pathlib import Path
 
 import requests
 
-from file_download import download_file
+from .file_download import download_file
 
 
 ISD_BASE_URL = (
