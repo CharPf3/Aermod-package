@@ -191,6 +191,7 @@ def prepare_surface_station(
     surface_format,
     download_directory,
     aermet_directory,
+    show_progress=False,
 ):
     """Download, check, and rename every year for one surface station."""
     station_name = format_station_name(
@@ -208,6 +209,7 @@ def prepare_surface_station(
             downloaded_path = download_file(
                 file_url,
                 download_directory,
+                show_progress=show_progress,
             )
             prepared_stem = (
                 f"{rank:02d}_"
@@ -268,6 +270,7 @@ def prepare_surface_stations(
     plan,
     download_directory,
     aermet_directory,
+    show_progress=False,
 ):
     """Prepare the planned stations, replacing any with incomplete data."""
     station_count = plan["surface_station_count"]
@@ -282,6 +285,13 @@ def prepare_surface_stations(
         if len(prepared_stations) == station_count:
             break
 
+        if show_progress:
+            print(
+                f"Surface station {len(prepared_stations) + 1} "
+                f"of {station_count}: {station['station_name']}, "
+                f"{station['state']}"
+            )
+
         try:
             prepared_station = prepare_surface_station(
                 station,
@@ -290,8 +300,12 @@ def prepare_surface_stations(
                 plan["surface_format"],
                 download_directory,
                 aermet_directory,
+                show_progress=show_progress,
             )
         except ValueError as error:
+            if show_progress:
+                print(f"    Skipped: {error}; trying the next nearest")
+
             skipped_station = station.copy()
             skipped_station["reason"] = str(error)
             plan["skipped_surface_stations"].append(
@@ -317,6 +331,7 @@ def prepare_upper_air_station(
     years,
     download_directory,
     aermet_directory,
+    show_progress=False,
 ):
     """Download one IGRA archive and split out the requested years."""
     filename, file_url = build_upper_air_file(
@@ -325,9 +340,16 @@ def prepare_upper_air_station(
     downloaded_path = download_file(
         file_url,
         download_directory,
+        show_progress=show_progress,
     )
 
     validate_upper_air_download(downloaded_path)
+
+    if show_progress:
+        print(
+            f"    Writing {years[0]}-{years[-1]} from the station's "
+            f"full record..."
+        )
 
     station_name = format_station_name(
         station["station_name"]
@@ -369,6 +391,7 @@ def prepare_upper_air_stations(
     plan,
     download_directory,
     aermet_directory,
+    show_progress=False,
 ):
     """Prepare the nearest upper-air stations with every year present."""
     station_count = plan["upper_air_station_count"]
@@ -378,6 +401,12 @@ def prepare_upper_air_stations(
         if len(prepared_stations) == station_count:
             break
 
+        if show_progress:
+            print(
+                f"Upper-air station {len(prepared_stations) + 1} "
+                f"of {station_count}: {station['station_name']}"
+            )
+
         try:
             prepared_station = prepare_upper_air_station(
                 station,
@@ -385,8 +414,12 @@ def prepare_upper_air_stations(
                 plan["years"],
                 download_directory,
                 aermet_directory,
+                show_progress=show_progress,
             )
         except ValueError as error:
+            if show_progress:
+                print(f"    Skipped: {error}; trying the next nearest")
+
             skipped_station = station.copy()
             skipped_station["reason"] = str(error)
             plan["skipped_upper_air_stations"].append(
@@ -523,6 +556,7 @@ def download_site_inputs(
     plan,
     output_directory,
     terrain_extent_km,
+    show_progress=False,
 ):
     """Download, check, and organize every input in a plan."""
     output_directory = Path(output_directory)
@@ -547,13 +581,22 @@ def download_site_inputs(
         plan,
         download_directory,
         aermet_directory,
+        show_progress=show_progress,
     )
 
     upper_air_stations = prepare_upper_air_stations(
         plan,
         download_directory,
         aermet_directory,
+        show_progress=show_progress,
     )
+
+    # The terrain library reports no progress, so only bracket it.
+    if show_progress:
+        print(
+            "Terrain: downloading elevation tiles "
+            "(large areas can take several minutes)..."
+        )
 
     terrain_bounding_box, terrain_file_details = (
         download_site_terrain(
@@ -562,6 +605,9 @@ def download_site_inputs(
             distance_km=terrain_extent_km,
         )
     )
+
+    if show_progress:
+        print("    done")
 
     return {
         "years": plan["years"],

@@ -1,5 +1,7 @@
 """Tests for streaming downloads without touching the network."""
 
+import contextlib
+import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -20,6 +22,9 @@ def fake_response(chunks, error=None):
     """Return a stand-in for a streamed requests response."""
     response = MagicMock()
     response.iter_content.return_value = chunks
+    response.headers = {
+        "Content-Length": str(sum(len(chunk) for chunk in chunks))
+    }
 
     if error is not None:
         response.raise_for_status.side_effect = error
@@ -88,6 +93,43 @@ class DownloadFileTests(unittest.TestCase):
                     / "station.gz"
                 ).exists()
             )
+
+
+class DownloadProgressTests(unittest.TestCase):
+    @patch("autoaermod.file_download.requests.get")
+    def test_shows_progress_then_reuse(self, mock_get):
+        mock_get.return_value = fake_response(
+            [b"x" * 600_000, b"x" * 600_000]
+        )
+
+        with TemporaryDirectory() as temporary_directory:
+            first_run = io.StringIO()
+
+            with contextlib.redirect_stdout(first_run):
+                download_file(
+                    FILE_URL,
+                    temporary_directory,
+                    show_progress=True,
+                )
+
+            second_run = io.StringIO()
+
+            with contextlib.redirect_stdout(second_run):
+                download_file(
+                    FILE_URL,
+                    temporary_directory,
+                    show_progress=True,
+                )
+
+        self.assertIn(
+            "[####################]   1.2 of 1.2 MB",
+            first_run.getvalue(),
+        )
+        self.assertTrue(first_run.getvalue().endswith("\n"))
+        self.assertIn(
+            "station.gz  already downloaded",
+            second_run.getvalue(),
+        )
 
 
 class RemoteFileExistsTests(unittest.TestCase):

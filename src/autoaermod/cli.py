@@ -545,6 +545,7 @@ def main(argv=None):
             plan,
             settings["output_directory"],
             settings["terrain_extent_km"],
+            show_progress=True,
         )
         summary_path = write_run_summary(settings, site_inputs)
 

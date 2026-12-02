@@ -119,7 +119,7 @@ class SurfaceSelectionTests(unittest.TestCase):
 
     @patch("autoaermod.workflow.prepare_surface_station")
     def test_replaces_station_with_incomplete_data(self, mock_prepare):
-        def prepare(station, rank, *args):
+        def prepare(station, rank, *args, **kwargs):
             if station["wban"] == "12924":
                 raise ValueError("no observations for December")
             return {**station, "rank": rank}
