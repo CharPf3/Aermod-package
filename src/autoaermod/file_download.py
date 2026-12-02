@@ -10,7 +10,10 @@ def download_file(
     destination_directory,
     chunk_size=1024 * 1024,
 ):
-    """Download a file in chunks and return its saved path."""
+    """Download a file in chunks and return its saved path.
+
+    A file that already exists is reused instead of downloaded again.
+    """
     destination_directory = Path(
         destination_directory
     )
@@ -27,6 +30,15 @@ def download_file(
         / filename
     )
 
+    # Only finished downloads get the final name, so an existing file
+    # is complete and safe to reuse.
+    if destination_path.is_file():
+        return destination_path
+
+    partial_path = destination_path.with_name(
+        f"{filename}.part"
+    )
+
     with requests.get(
         file_url,
         stream=True,
@@ -34,7 +46,7 @@ def download_file(
     ) as response:
         response.raise_for_status()
 
-        with destination_path.open(
+        with partial_path.open(
             mode="wb"
         ) as downloaded_file:
 
@@ -43,5 +55,7 @@ def download_file(
             ):
                 if chunk:
                     downloaded_file.write(chunk)
+
+    partial_path.replace(destination_path)
 
     return destination_path
