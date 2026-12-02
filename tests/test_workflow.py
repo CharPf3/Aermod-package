@@ -9,6 +9,7 @@ from unittest.mock import patch
 from autoaermod.upper_air_data import load_upper_air_stations
 from autoaermod.workflow import (
     check_requested_years,
+    choose_surface_format,
     download_site_inputs,
     format_station_name,
     iter_available_surface_stations,
@@ -85,6 +86,11 @@ class RequestedYearTests(unittest.TestCase):
     def test_rejects_isd_after_it_stopped(self):
         with self.assertRaisesRegex(ValueError, "use GHCNh"):
             check_requested_years(2024, 2025, "isd")
+
+    def test_uses_older_format_unless_years_need_newer(self):
+        # ISD works with every AERMET version but ends with 2024.
+        self.assertEqual(choose_surface_format(2024), "isd")
+        self.assertEqual(choose_surface_format(2025), "ghcnh")
 
     def test_rejects_reversed_range(self):
         with self.assertRaises(ValueError):

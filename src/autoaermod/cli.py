@@ -18,6 +18,7 @@ from .station_search import (
 )
 from .workflow import (
     SURFACE_FORMATS,
+    choose_surface_format,
     download_site_inputs,
     format_station_name,
     plan_site_inputs,
@@ -32,16 +33,16 @@ MAX_NEAREST_STATION_MILES = 250
 
 SUMMARY_FILENAME = "run_summary.txt"
 
-# Say which AERMET versions can read the files, and how to switch, so
-# someone on an older version notices before anything downloads.
+# Say which AERMET versions can read the files, so someone on an older
+# version notices before anything downloads.
 SURFACE_FORMAT_LINES = {
     "ghcnh": (
-        "Surface data format: GHCNh (.psv files), for AERMET 26135 "
-        "and newer; for older AERMET, use --surface-format isd"
+        "Surface data format: GHCNh (.psv files), needed for 2025 and "
+        "later; requires AERMET 26135 (May 2026) or newer"
     ),
     "isd": (
-        "Surface data format: ISD (.txt files), for AERMET before "
-        "26135; covers 2024 and earlier"
+        "Surface data format: ISD (.txt files), readable by every "
+        "AERMET version"
     ),
 }
 
@@ -253,10 +254,10 @@ def build_parser():
     parser.add_argument(
         "--surface-format",
         choices=SURFACE_FORMATS,
-        default="ghcnh",
         help=(
-            "GHCNh (default) works with AERMET 26135 and later; "
-            "ISD is for older AERMET versions and covers 2024 and earlier"
+            "normally chosen from the years: ISD through 2024 (every "
+            "AERMET version reads it), GHCNh when the years include "
+            "2025 or later (AERMET 26135 and newer)"
         ),
     )
     parser.add_argument(
@@ -388,7 +389,10 @@ def collect_settings(arguments, surface_stations, interactive):
         "terrain_radius_km": terrain_radius_km,
         "surface_station_count": surface_station_count,
         "upper_air_station_count": upper_air_station_count,
-        "surface_format": arguments.surface_format,
+        "surface_format": (
+            arguments.surface_format
+            or choose_surface_format(last_year)
+        ),
     }
 
     settings["output_directory"] = (
@@ -416,8 +420,10 @@ def equivalent_command(settings):
         "--upper-air-stations", str(settings["upper_air_station_count"]),
     ]
 
-    # The default format needs no mention.
-    if settings["surface_format"] != "ghcnh":
+    # The years decide the format, so name it only if it was overridden.
+    if settings["surface_format"] != choose_surface_format(
+        settings["last_year"]
+    ):
         parts += ["--surface-format", settings["surface_format"]]
 
     parts += [

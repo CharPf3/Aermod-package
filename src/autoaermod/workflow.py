@@ -49,6 +49,18 @@ SURFACE_FORMATS = ("ghcnh", "isd")
 ISD_LAST_FULL_YEAR = 2024
 
 
+def choose_surface_format(last_year):
+    """Pick ISD when the years allow it, since every AERMET reads it.
+
+    GHCNh is needed only for 2025 and later, and only AERMET 26135
+    (May 2026) and newer can read it. A whole range uses one format.
+    """
+    if last_year <= ISD_LAST_FULL_YEAR:
+        return "isd"
+
+    return "ghcnh"
+
+
 def format_station_name(station_name):
     """Create a short station name for a filename."""
     short_name = station_name.split("/")[0]

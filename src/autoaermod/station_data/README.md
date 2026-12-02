@@ -37,7 +37,7 @@ The following station-name cleanup does not change station identifiers or coordi
 
 ## GHCNh identifiers
 
-NOAA stopped updating its Integrated Surface Dataset (ISD) in August 2025 and replaced it with GHCNh, which also includes past years. AERMET reads GHCNh starting with version 26135.
+NOAA stopped updating its Integrated Surface Dataset (ISD) in August 2025 and replaced it with GHCNh, which also includes past years. AERMET reads GHCNh starting with version 26135 (May 2026) and still reads ISD, so autoaermod uses ISD for years through 2024 and GHCNh only when the years include 2025 or later.
 
 GHCNh names National Weather Service stations with a country code, `W000`, and the WBAN, so the `ghcnh_id` column is built from each row's WBAN:
 

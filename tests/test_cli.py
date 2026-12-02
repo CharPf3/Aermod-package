@@ -126,7 +126,7 @@ class MainTests(unittest.TestCase):
                 2024,
                 2,
                 1,
-                surface_format="ghcnh",
+                surface_format="isd",
             )
             self.assertIn("150 x 150 km square", output)
 
@@ -136,15 +136,14 @@ class MainTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
 
             self.assertIn("Site: Corpus Christi Plant", summary)
-            # The default format is named, with how to switch, but the
-            # repeat command leaves the default out.
+            # The years chose the format, so the repeat command leaves
+            # it out.
             self.assertIn(
-                "Surface data format: GHCNh (.psv files), for AERMET "
-                "26135 and newer; for older AERMET, use "
-                "--surface-format isd",
+                "Surface data format: ISD (.txt files), readable by "
+                "every AERMET version",
                 summary,
             )
-            self.assertNotIn("--surface-format ghcnh", summary)
+            self.assertNotIn("--surface-format", summary)
             self.assertIn("--years 2020-2024", summary)
             self.assertIn("--terrain-radius-km 75", summary)
 
