@@ -1,6 +1,8 @@
 """Tests for planning decisions, without touching the network."""
 
 from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -8,7 +10,9 @@ from autoaermod.workflow import (
     check_requested_years,
     format_station_name,
     iter_available_surface_stations,
+    name_terrain_files,
     prepare_surface_stations,
+    site_summary_lines,
 )
 
 
@@ -170,6 +174,64 @@ class SurfaceSelectionTests(unittest.TestCase):
                 "downloads",
                 "AERMET",
             )
+
+
+class TerrainOutputTests(unittest.TestCase):
+    def test_gives_terrain_files_readable_names(self):
+        for file_count, expected_names in (
+            (1, ["terrain_10m.tif"]),
+            (2, ["terrain_10m_1.tif", "terrain_10m_2.tif"]),
+        ):
+            with (
+                self.subTest(file_count=file_count),
+                TemporaryDirectory() as temporary_directory,
+            ):
+                downloaded_files = []
+
+                for number in range(file_count):
+                    downloaded_file = (
+                        Path(temporary_directory)
+                        / f"dem_9daaf81dc24a{number}.tiff"
+                    )
+                    downloaded_file.write_bytes(b"terrain")
+                    downloaded_files.append(downloaded_file)
+
+                named_files = name_terrain_files(downloaded_files)
+
+                self.assertEqual(
+                    [named_file.name for named_file in named_files],
+                    expected_names,
+                )
+                self.assertEqual(
+                    sorted(
+                        path.name
+                        for path in Path(temporary_directory).iterdir()
+                    ),
+                    expected_names,
+                )
+
+    def test_summary_rounds_terrain_edges(self):
+        lines = site_summary_lines({
+            "skipped_surface_stations": [],
+            "skipped_upper_air_stations": [],
+            "surface_stations": [],
+            "upper_air_stations": [],
+            "terrain_bounding_box": (
+                -79.9976207233231,
+                40.20994198713386,
+                -79.7623792766769,
+                40.39005660661341,
+            ),
+            "terrain_files": [
+                {"file_path": Path("terrain/terrain_10m.tif")}
+            ],
+        })
+
+        self.assertIn(
+            "   Covers longitude -79.9976 to -79.7624, "
+            "latitude 40.2099 to 40.3901",
+            lines,
+        )
 
 
 if __name__ == "__main__":

@@ -438,6 +438,21 @@ def prepare_upper_air_stations(
     return prepared_stations
 
 
+def name_terrain_files(terrain_files):
+    """Replace the terrain library's hash names with readable ones."""
+    terrain_files = [Path(terrain_file) for terrain_file in terrain_files]
+    named_files = []
+
+    for number, terrain_file in enumerate(terrain_files, start=1):
+        # Large areas can arrive as several files; number only those.
+        suffix = "" if len(terrain_files) == 1 else f"_{number}"
+        named_file = terrain_file.with_name(f"terrain_10m{suffix}.tif")
+        terrain_file.replace(named_file)
+        named_files.append(named_file)
+
+    return named_files
+
+
 def download_site_terrain(
     facility_coordinates,
     destination_directory,
@@ -449,10 +464,19 @@ def download_site_terrain(
         distance_km,
     )
 
-    terrain_files = download_terrain_data(
-        bounding_box,
-        destination_directory,
-        resolution=10,
+    # Clear files from an earlier run so a smaller area cannot leave
+    # an extra numbered file behind.
+    destination_directory = Path(destination_directory)
+
+    for old_file in destination_directory.glob("terrain_10m*.tif"):
+        old_file.unlink()
+
+    terrain_files = name_terrain_files(
+        download_terrain_data(
+            bounding_box,
+            destination_directory,
+            resolution=10,
+        )
     )
 
     terrain_file_details = []
@@ -673,28 +697,19 @@ def site_summary_lines(site_inputs):
                 f"({station['sounding_counts'][year]} soundings)"
             )
 
+    west, south, east, north = site_inputs["terrain_bounding_box"]
+
     lines.append("")
-    lines.append("Terrain:")
-    lines.append(
-        "Requested bounds "
-        "(west, south, east, north):"
-    )
-    lines.append(
-        str(site_inputs["terrain_bounding_box"])
-    )
+    lines.append("Terrain (10 m detail):")
 
     for file_details in site_inputs["terrain_files"]:
-        lines.append(
-            f"File: {file_details['file_path']}"
-        )
-        lines.append(
-            f"CRS: {file_details['crs']}"
-        )
-        lines.append(
-            f"Size: "
-            f"{file_details['width']} x "
-            f"{file_details['height']} pixels"
-        )
+        lines.append(f"   {file_details['file_path']}")
+
+    # Four decimal places is about 10 m, the same as the terrain detail.
+    lines.append(
+        f"   Covers longitude {west:.4f} to {east:.4f}, "
+        f"latitude {south:.4f} to {north:.4f}"
+    )
 
     return lines
 
