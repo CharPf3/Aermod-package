@@ -163,6 +163,63 @@ class MainTests(unittest.TestCase):
         self.assertIn("did you mean -97.5", errors)
 
 
+class PromptTests(unittest.TestCase):
+    def collect(self, answers):
+        """Run the prompts with typed answers; return settings and prompts."""
+        arguments = cli.build_parser().parse_args([
+            "--years", "2024",
+            "--terrain-extent-km", "10",
+            "--surface-stations", "1",
+            "--upper-air-stations", "1",
+        ])
+        prompts = []
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return answers.pop(0)
+
+        with (
+            patch("builtins.input", side_effect=fake_input),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            settings = cli.collect_settings(
+                arguments,
+                SURFACE_STATIONS,
+                interactive=True,
+            )
+
+        return settings, prompts
+
+    def test_sign_slip_reasks_only_longitude(self):
+        settings, prompts = self.collect(
+            ["", "40.02", "105.20", ""]
+        )
+
+        self.assertEqual(
+            (settings["latitude"], settings["longitude"]),
+            (40.02, -105.20),
+        )
+        self.assertEqual(
+            sum("latitude" in prompt for prompt in prompts),
+            1,
+        )
+        self.assertIn("Enter for -105.2", prompts[-1])
+
+    def test_site_outside_us_reasks_both(self):
+        settings, prompts = self.collect(
+            ["", "51.5", "-0.12", "40.02", "-105.20"]
+        )
+
+        self.assertEqual(
+            (settings["latitude"], settings["longitude"]),
+            (40.02, -105.20),
+        )
+        self.assertEqual(
+            sum("latitude" in prompt for prompt in prompts),
+            2,
+        )
+
+
 class OutputFolderTests(unittest.TestCase):
     def test_names_folder_after_site_or_coordinates(self):
         settings = {

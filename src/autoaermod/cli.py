@@ -109,6 +109,14 @@ def as_argument_type(parse):
     return argument_type
 
 
+class OutsideCoverageError(ValueError):
+    """A site too far from every station, with a fix when one is likely."""
+
+    def __init__(self, message, suggested_longitude=None):
+        super().__init__(message)
+        self.suggested_longitude = suggested_longitude
+
+
 def check_coverage(latitude, longitude, surface_stations):
     """Raise if the site is too far from every station to be in the U.S."""
     def nearest_miles(coordinates):
@@ -133,12 +141,13 @@ def check_coverage(latitude, longitude, surface_stations):
         and nearest_miles((latitude, -longitude))
         <= MAX_NEAREST_STATION_MILES
     ):
-        message += (
-            f" U.S. longitudes are negative; "
-            f"did you mean {-longitude}?"
+        raise OutsideCoverageError(
+            f"{message} U.S. longitudes are negative; "
+            f"did you mean {-longitude}?",
+            suggested_longitude=-longitude,
         )
 
-    raise ValueError(message)
+    raise OutsideCoverageError(message)
 
 
 def estimate_terrain_megabytes(latitude, extent_km):
@@ -260,11 +269,16 @@ def build_parser():
     return parser
 
 
-def ask(prompt, parse):
-    """Ask until the answer passes its check."""
+def ask(prompt, parse, default=None):
+    """Ask until the answer passes its check; Enter accepts a default."""
     while True:
+        answer = input(prompt)
+
+        if default is not None and not answer.strip():
+            return default
+
         try:
-            return parse(input(prompt))
+            return parse(answer)
         except ValueError as error:
             print(f"  {error}")
 
@@ -309,7 +323,7 @@ def collect_settings(arguments, surface_stations, interactive):
         try:
             check_coverage(latitude, longitude, surface_stations)
             break
-        except ValueError as error:
+        except OutsideCoverageError as error:
             # Re-ask only values that came from prompts.
             if not interactive or (
                 arguments.lat is not None
@@ -318,6 +332,21 @@ def collect_settings(arguments, surface_stations, interactive):
                 raise
 
             print(f"  {error}")
+
+            # A sign slip means the latitude was fine, so offer the
+            # corrected longitude instead of starting over.
+            if (
+                error.suggested_longitude is not None
+                and arguments.lon is None
+            ):
+                longitude = ask(
+                    f"Facility longitude "
+                    f"(Enter for {error.suggested_longitude}): ",
+                    parse_longitude,
+                    default=error.suggested_longitude,
+                )
+                continue
+
             latitude = arguments.lat
             longitude = arguments.lon
 
