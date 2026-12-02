@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from autoaermod.workflow import (
     check_requested_years,
+    download_site_inputs,
     format_station_name,
     iter_available_surface_stations,
     name_terrain_files,
@@ -232,6 +233,45 @@ class TerrainOutputTests(unittest.TestCase):
             "latitude 40.2099 to 40.3901",
             lines,
         )
+
+
+class DownloadCleanupTests(unittest.TestCase):
+    @patch(
+        "autoaermod.workflow.download_site_terrain",
+        return_value=((-97.6, 27.7, -97.4, 27.8), []),
+    )
+    @patch("autoaermod.workflow.prepare_upper_air_stations")
+    @patch("autoaermod.workflow.prepare_surface_stations")
+    def test_removes_raw_downloads_after_success(
+        self,
+        mock_surface,
+        mock_upper_air,
+        mock_terrain,
+    ):
+        with TemporaryDirectory() as temporary_directory:
+            download_directory = Path(temporary_directory) / "downloads"
+
+            def save_raw_file(plan, directory, *args, **kwargs):
+                Path(directory).mkdir()
+                (Path(directory) / "GHCNh_2024.psv").write_text("raw")
+                return []
+
+            mock_surface.side_effect = save_raw_file
+            mock_upper_air.return_value = []
+
+            download_site_inputs(
+                {
+                    "years": [2024],
+                    "surface_format": "ghcnh",
+                    "skipped_surface_stations": [],
+                    "skipped_upper_air_stations": [],
+                    "facility_coordinates": (27.77, -97.50),
+                },
+                temporary_directory,
+                terrain_radius_km=5,
+            )
+
+            self.assertFalse(download_directory.exists())
 
 
 if __name__ == "__main__":

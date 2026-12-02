@@ -585,7 +585,8 @@ def download_site_inputs(
     """Download, check, and organize every input in a plan."""
     output_directory = Path(output_directory)
 
-    # Raw downloads are kept apart from the files AERMET will read.
+    # Raw downloads wait here until each is checked and copied into
+    # AERMET; if a run stops partway, a retry reuses what finished.
     download_directory = (
         output_directory
         / "downloads"
@@ -632,6 +633,9 @@ def download_site_inputs(
 
     if show_progress:
         print("    done")
+
+    # Everything AERMET needs is now in its own folder.
+    shutil.rmtree(download_directory, ignore_errors=True)
 
     return {
         "years": plan["years"],
