@@ -1,6 +1,7 @@
 """Download remote files without loading them entirely into memory."""
 
 from pathlib import Path
+import shutil
 
 import requests
 
@@ -27,21 +28,39 @@ def print_progress(
     total_bytes,
     bar_width=20,
 ):
-    """Redraw one line showing how much of a file has arrived."""
+    """Redraw one line showing how much of a file has arrived.
+
+    The line is kept narrower than the terminal: a line that wraps
+    cannot be redrawn in place, so every update would leave a copy.
+    """
     received_mb = received_bytes / 1_000_000
 
     if total_bytes:
-        filled = int(bar_width * received_bytes / total_bytes)
-        bar = "#" * filled + "-" * (bar_width - filled)
-        status = (
-            f"[{bar}] {received_mb:5.1f} of "
+        amount = (
+            f"{received_mb:5.1f} of "
             f"{total_bytes / 1_000_000:.1f} MB"
         )
     else:
-        status = f"{received_mb:5.1f} MB"
+        amount = f"{received_mb:5.1f} MB"
+
+    available = shutil.get_terminal_size().columns - 1
+
+    # Shorten the name only if the amount alone would not fit.
+    name_room = max(available - len(amount) - 6, 1)
+    prefix = f"    {filename[:name_room]}  "
+
+    # The bar shrinks to fit, and is left out if too little room remains.
+    bar_width = min(bar_width, available - len(prefix) - len(amount) - 3)
+
+    if total_bytes and bar_width >= 5:
+        filled = int(bar_width * received_bytes / total_bytes)
+        bar = "#" * filled + "-" * (bar_width - filled)
+        status = f"[{bar}] {amount}"
+    else:
+        status = amount
 
     print(
-        f"\r    {filename}  {status}",
+        f"\r{prefix}{status}",
         end="",
         flush=True,
     )

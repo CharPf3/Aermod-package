@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -11,6 +12,7 @@ import requests
 
 from autoaermod.file_download import (
     download_file,
+    print_progress,
     remote_file_exists,
 )
 
@@ -95,9 +97,13 @@ class DownloadFileTests(unittest.TestCase):
             )
 
 
+@patch(
+    "autoaermod.file_download.shutil.get_terminal_size",
+    return_value=os.terminal_size((80, 24)),
+)
 class DownloadProgressTests(unittest.TestCase):
     @patch("autoaermod.file_download.requests.get")
-    def test_shows_progress_then_reuse(self, mock_get):
+    def test_shows_progress_then_reuse(self, mock_get, mock_size):
         mock_get.return_value = fake_response(
             [b"x" * 600_000, b"x" * 600_000]
         )
@@ -130,6 +136,24 @@ class DownloadProgressTests(unittest.TestCase):
             "station.gz  already downloaded",
             second_run.getvalue(),
         )
+
+    def test_progress_fits_narrow_terminals(self, mock_size):
+        # A line wider than the terminal wraps, and then every redraw
+        # leaves a broken copy on screen.
+        filename = "USM00072520-data.txt.zip"
+
+        for columns in (75, 50, 30):
+            with self.subTest(columns=columns):
+                mock_size.return_value = os.terminal_size((columns, 24))
+                output = io.StringIO()
+
+                with contextlib.redirect_stdout(output):
+                    print_progress(filename, 33_600_000, 94_500_000)
+
+                line = output.getvalue().lstrip("\r")
+
+                self.assertLess(len(line), columns)
+                self.assertTrue(line.endswith("33.6 of 94.5 MB"))
 
 
 class RemoteFileExistsTests(unittest.TestCase):
