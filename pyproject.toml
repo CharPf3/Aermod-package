@@ -15,6 +15,9 @@ dependencies = [
     "seamless-3dep>=0.5",
 ]
 
+[project.scripts]
+autoaermod = "autoaermod.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
