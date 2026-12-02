@@ -210,7 +210,6 @@ def prepare_surface_station(
                 file_url,
                 download_directory,
                 show_progress=show_progress,
-                label=str(year),
             )
             prepared_stem = (
                 f"{rank:02d}_"
@@ -343,10 +342,15 @@ def prepare_upper_air_station(
         file_url,
         download_directory,
         show_progress=show_progress,
-        label="all years on record",
     )
 
     validate_upper_air_download(downloaded_path)
+
+    if show_progress:
+        print(
+            f"    Writing {years[0]}-{years[-1]} from the station's "
+            f"full record..."
+        )
 
     station_name = format_station_name(
         station["station_name"]
@@ -652,11 +656,19 @@ def download_site_inputs(
     }
 
 
+def station_id(station):
+    """Return the ID NOAA and AERMET use for a station."""
+    if "igra_id" in station:
+        return station["igra_id"]
+
+    return f"WBAN {station['wban']}"
+
+
 def station_lines(stations, skipped_stations):
-    """List stations by distance, then any skipped, in plain words."""
+    """List stations by distance, then any skipped."""
     lines = [
         f"  {rank}. {station['station_name']}, {station['state']}: "
-        f"{station['distance_miles']:.1f} miles"
+        f"{station['distance_miles']:.1f} miles ({station_id(station)})"
         for rank, station in enumerate(stations, start=1)
     ]
 
@@ -677,7 +689,7 @@ def site_summary_lines(site_inputs):
             site_inputs["surface_stations"],
             site_inputs["skipped_surface_stations"],
         ),
-        "Upper-air stations (weather balloons):",
+        "Upper-air stations:",
         *station_lines(
             site_inputs["upper_air_stations"],
             site_inputs["skipped_upper_air_stations"],

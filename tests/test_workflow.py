@@ -214,7 +214,7 @@ class TerrainOutputTests(unittest.TestCase):
 
 
 class SummaryTests(unittest.TestCase):
-    def test_lists_stations_by_name_and_distance_only(self):
+    def test_lists_stations_with_distance_and_id(self):
         lines = site_summary_lines({
             "surface_stations": [
                 {**STATIONS[0], "distance_miles": 0.3},
@@ -237,10 +237,10 @@ class SummaryTests(unittest.TestCase):
             lines,
             [
                 "Surface stations:",
-                "  1. Corpus Christi, TX: 0.3 miles",
+                "  1. Corpus Christi, TX: 0.3 miles (WBAN 12924)",
                 "     Skipped Kingsville, TX: no data for 2024",
-                "Upper-air stations (weather balloons):",
-                "  1. Corpus Christi, TX: 0.9 miles",
+                "Upper-air stations:",
+                "  1. Corpus Christi, TX: 0.9 miles (USM00072251)",
             ],
         )
 

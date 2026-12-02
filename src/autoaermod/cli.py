@@ -32,6 +32,19 @@ MAX_NEAREST_STATION_MILES = 250
 
 SUMMARY_FILENAME = "run_summary.txt"
 
+# Say which AERMET versions can read the files, and how to switch, so
+# someone on an older version notices before anything downloads.
+SURFACE_FORMAT_LINES = {
+    "ghcnh": (
+        "Surface data format: GHCNh (.psv files), for AERMET 26135 "
+        "and newer; for older AERMET, use --surface-format isd"
+    ),
+    "isd": (
+        "Surface data format: ISD (.txt files), for AERMET before "
+        "26135; covers 2024 and earlier"
+    ),
+}
+
 
 # Input checks shared by command-line options and prompts
 def parse_latitude(text):
@@ -362,7 +375,7 @@ def collect_settings(arguments, surface_stations, interactive):
     )
 
     upper_air_station_count = arguments.upper_air_stations or ask(
-        "Number of upper-air (weather balloon) stations: ",
+        "Number of upper-air stations: ",
         parse_station_count,
     )
 
@@ -420,25 +433,17 @@ def settings_lines(settings):
     radius_km = settings["terrain_radius_km"]
     site_label = settings["site"] or "(unnamed)"
 
-    lines = [
+    return [
         f"Site: {site_label} "
         f"({settings['latitude']}, {settings['longitude']})",
         f"Years: "
         f"{format_years(settings['first_year'], settings['last_year'])}",
+        SURFACE_FORMAT_LINES[settings["surface_format"]],
         f"Terrain: {radius_km:g} km radius "
         f"({2 * radius_km:g} x {2 * radius_km:g} km square), "
         f"10 m detail",
         f"Output folder: {settings['output_directory']}",
     ]
-
-    # Only someone who chose the older format needs reminding of it.
-    if settings["surface_format"] == "isd":
-        lines.insert(
-            2,
-            "Surface data: older ISD format, for AERMET before 26135",
-        )
-
-    return lines
 
 
 def plan_lines(plan, settings):
@@ -450,7 +455,7 @@ def plan_lines(plan, settings):
         plan["surface_stations"],
         plan["skipped_surface_stations"],
     )
-    lines.append("Upper-air stations (weather balloons):")
+    lines.append("Upper-air stations:")
     lines += station_lines(
         plan["upper_air_stations"],
         plan["skipped_upper_air_stations"],

@@ -22,7 +22,7 @@ def remote_file_exists(file_url):
 
 
 def print_progress(
-    label,
+    filename,
     received_bytes,
     total_bytes,
     bar_width=20,
@@ -41,7 +41,7 @@ def print_progress(
         status = f"{received_mb:5.1f} MB"
 
     print(
-        f"\r    {label}  {status}",
+        f"\r    {filename}  {status}",
         end="",
         flush=True,
     )
@@ -52,12 +52,10 @@ def download_file(
     destination_directory,
     chunk_size=1024 * 1024,
     show_progress=False,
-    label=None,
 ):
     """Download a file in chunks and return its saved path.
 
     A file that already exists is reused instead of downloaded again.
-    Progress lines show label, or the file's name if none is given.
     """
     destination_directory = Path(
         destination_directory
@@ -74,13 +72,12 @@ def download_file(
         destination_directory
         / filename
     )
-    label = label or filename
 
     # Only finished downloads get the final name, so an existing file
     # is complete and safe to reuse.
     if destination_path.is_file():
         if show_progress:
-            print(f"    {label}  already downloaded")
+            print(f"    {filename}  already downloaded")
 
         return destination_path
 
@@ -113,7 +110,7 @@ def download_file(
 
                     if show_progress:
                         print_progress(
-                            label,
+                            filename,
                             received_bytes,
                             total_bytes,
                         )
