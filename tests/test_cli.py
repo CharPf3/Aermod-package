@@ -112,7 +112,7 @@ class MainTests(unittest.TestCase):
                 "--lat", "27.77",
                 "--lon", "-97.50",
                 "--years", "2020-2024",
-                "--terrain-extent-km", "75",
+                "--terrain-radius-km", "75",
                 "--surface-stations", "2",
                 "--upper-air-stations", "1",
                 "--output", str(output_directory),
@@ -137,7 +137,7 @@ class MainTests(unittest.TestCase):
             self.assertIn("Site: Corpus Christi Plant", summary)
             self.assertIn("Surface data format: GHCNh", summary)
             self.assertIn("--years 2020-2024", summary)
-            self.assertIn("--terrain-extent-km 75", summary)
+            self.assertIn("--terrain-radius-km 75", summary)
 
     def test_missing_options_fail_without_a_terminal(self, mock_isatty):
         exit_code, output, errors = self.run_main([
@@ -147,14 +147,14 @@ class MainTests(unittest.TestCase):
 
         self.assertEqual(exit_code, 1)
         self.assertIn("--years", errors)
-        self.assertIn("--terrain-extent-km", errors)
+        self.assertIn("--terrain-radius-km", errors)
 
     def test_wrong_longitude_sign_is_reported(self, mock_isatty):
         exit_code, output, errors = self.run_main([
             "--lat", "27.77",
             "--lon", "97.50",
             "--years", "2024",
-            "--terrain-extent-km", "75",
+            "--terrain-radius-km", "75",
             "--surface-stations", "1",
             "--upper-air-stations", "1",
         ])
@@ -168,7 +168,7 @@ class PromptTests(unittest.TestCase):
         """Run the prompts with typed answers; return settings and prompts."""
         arguments = cli.build_parser().parse_args([
             "--years", "2024",
-            "--terrain-extent-km", "10",
+            "--terrain-radius-km", "10",
             "--surface-stations", "1",
             "--upper-air-stations", "1",
         ])

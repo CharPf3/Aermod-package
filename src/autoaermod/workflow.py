@@ -555,7 +555,7 @@ def plan_site_inputs(
 def download_site_inputs(
     plan,
     output_directory,
-    terrain_extent_km,
+    terrain_radius_km,
     show_progress=False,
 ):
     """Download, check, and organize every input in a plan."""
@@ -602,7 +602,7 @@ def download_site_inputs(
         download_site_terrain(
             plan["facility_coordinates"],
             terrain_directory,
-            distance_km=terrain_extent_km,
+            distance_km=terrain_radius_km,
         )
     )
 
@@ -620,7 +620,7 @@ def download_site_inputs(
         ),
         "surface_stations": surface_stations,
         "upper_air_stations": upper_air_stations,
-        "terrain_extent_km": terrain_extent_km,
+        "terrain_radius_km": terrain_radius_km,
         "terrain_bounding_box": terrain_bounding_box,
         "terrain_files": terrain_file_details,
     }
@@ -720,7 +720,7 @@ if __name__ == "__main__":
         plan,
         Path.cwd() / "downloads",
         # Use 5 km while testing; the intended full distance is 75 km.
-        terrain_extent_km=5,
+        terrain_radius_km=5,
     )
 
     print("\n".join(site_summary_lines(site_inputs)))

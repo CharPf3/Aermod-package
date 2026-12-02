@@ -79,13 +79,13 @@ def parse_years(text):
     return first_year, last_year
 
 
-def parse_extent_km(text):
-    extent_km = float(text)
+def parse_radius_km(text):
+    radius_km = float(text)
 
-    if extent_km <= 0:
-        raise ValueError("the distance must be greater than 0 km")
+    if radius_km <= 0:
+        raise ValueError("the radius must be greater than 0 km")
 
-    return extent_km
+    return radius_km
 
 
 def parse_station_count(text):
@@ -150,11 +150,11 @@ def check_coverage(latitude, longitude, surface_stations):
     raise OutsideCoverageError(message)
 
 
-def estimate_terrain_megabytes(latitude, extent_km):
+def estimate_terrain_megabytes(latitude, radius_km):
     """Estimate the 10 m terrain download for a square around a site."""
     # 10 m terrain is stored at 1/3 arc-second, 10,800 pixels per degree,
     # with 4 bytes per pixel.
-    width_km = 2 * extent_km
+    width_km = 2 * radius_km
     rows = width_km / 110.57 * 10_800
     columns = (
         width_km
@@ -224,11 +224,11 @@ def build_parser():
         help="one year (2024) or a range (2020-2024)",
     )
     parser.add_argument(
-        "--terrain-extent-km",
-        type=as_argument_type(parse_extent_km),
+        "--terrain-radius-km",
+        type=as_argument_type(parse_radius_km),
         help=(
-            "how far terrain reaches from the facility to each edge "
-            "of a square, in km"
+            "terrain radius around the facility, in km; covers a square "
+            "twice this wide so everything within the radius is included"
         ),
     )
     parser.add_argument(
@@ -292,7 +292,7 @@ def collect_settings(arguments, surface_stations, interactive):
                 ("--lat", arguments.lat),
                 ("--lon", arguments.lon),
                 ("--years", arguments.years),
-                ("--terrain-extent-km", arguments.terrain_extent_km),
+                ("--terrain-radius-km", arguments.terrain_radius_km),
                 ("--surface-stations", arguments.surface_stations),
                 ("--upper-air-stations", arguments.upper_air_stations),
             )
@@ -355,10 +355,9 @@ def collect_settings(arguments, surface_stations, interactive):
         parse_years,
     )
 
-    terrain_extent_km = arguments.terrain_extent_km or ask(
-        "Terrain: how far from the facility to each edge of the "
-        "square, in km: ",
-        parse_extent_km,
+    terrain_radius_km = arguments.terrain_radius_km or ask(
+        "Terrain radius around the facility, in km: ",
+        parse_radius_km,
     )
 
     surface_station_count = arguments.surface_stations or ask(
@@ -377,7 +376,7 @@ def collect_settings(arguments, surface_stations, interactive):
         "longitude": longitude,
         "first_year": first_year,
         "last_year": last_year,
-        "terrain_extent_km": terrain_extent_km,
+        "terrain_radius_km": terrain_radius_km,
         "surface_station_count": surface_station_count,
         "upper_air_station_count": upper_air_station_count,
         "surface_format": arguments.surface_format,
@@ -403,7 +402,7 @@ def equivalent_command(settings):
         "--lon", f"{settings['longitude']}",
         "--years",
         format_years(settings["first_year"], settings["last_year"]),
-        "--terrain-extent-km", f"{settings['terrain_extent_km']:g}",
+        "--terrain-radius-km", f"{settings['terrain_radius_km']:g}",
         "--surface-stations", str(settings["surface_station_count"]),
         "--upper-air-stations", str(settings["upper_air_station_count"]),
         "--surface-format", settings["surface_format"],
@@ -416,7 +415,7 @@ def equivalent_command(settings):
 
 def settings_lines(settings):
     """Describe a run's settings in plain language."""
-    extent_km = settings["terrain_extent_km"]
+    radius_km = settings["terrain_radius_km"]
     site_label = settings["site"] or "(unnamed)"
 
     return [
@@ -426,8 +425,8 @@ def settings_lines(settings):
         f"{format_years(settings['first_year'], settings['last_year'])}",
         f"Surface data format: "
         f"{SURFACE_FORMAT_NAMES[settings['surface_format']]}",
-        f"Terrain: {2 * extent_km:g} x {2 * extent_km:g} km square "
-        f"centered on the facility ({extent_km:g} km to each edge), "
+        f"Terrain: {radius_km:g} km radius "
+        f"({2 * radius_km:g} x {2 * radius_km:g} km square), "
         f"10 m detail",
         f"Output folder: {settings['output_directory']}",
     ]
@@ -463,7 +462,7 @@ def plan_lines(plan, settings):
 
     terrain_megabytes = estimate_terrain_megabytes(
         settings["latitude"],
-        settings["terrain_extent_km"],
+        settings["terrain_radius_km"],
     )
     lines.append("")
     lines.append(
@@ -544,7 +543,7 @@ def main(argv=None):
         site_inputs = download_site_inputs(
             plan,
             settings["output_directory"],
-            settings["terrain_extent_km"],
+            settings["terrain_radius_km"],
             show_progress=True,
         )
         summary_path = write_run_summary(settings, site_inputs)
