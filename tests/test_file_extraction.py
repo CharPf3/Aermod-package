@@ -85,6 +85,24 @@ class FileExtractionTests(unittest.TestCase):
                 )
 
 
+def build_isd_records(months):
+    """Return one minimal full-ISD record for each month given."""
+    records = []
+
+    for month in months:
+        record = (
+            "0000"
+            "722510"
+            "12924"
+            f"2024{month:02d}01"
+            "0000"
+        )
+        record += "X" * (105 - len(record))
+        records.append(record)
+
+    return "\n".join(records) + "\n"
+
+
 class DataContentValidationTests(unittest.TestCase):
     def test_validates_full_isd_station_and_year(self):
         with TemporaryDirectory() as temporary_directory:
@@ -92,18 +110,8 @@ class DataContentValidationTests(unittest.TestCase):
                 Path(temporary_directory)
                 / "surface.txt"
             )
-            first_record = (
-                "0000"
-                "722510"
-                "12924"
-                "20240101"
-                "0000"
-            )
-            first_record += "X" * (
-                105 - len(first_record)
-            )
             file_path.write_text(
-                first_record + "\n",
+                build_isd_records(range(1, 13)),
                 encoding="ascii",
             )
 
@@ -118,6 +126,29 @@ class DataContentValidationTests(unittest.TestCase):
                 validated_path,
                 file_path,
             )
+
+    def test_rejects_isd_year_that_stops_early(self):
+        # Mirrors 2025, when ISD stopped updating in late August.
+        with TemporaryDirectory() as temporary_directory:
+            file_path = (
+                Path(temporary_directory)
+                / "surface.txt"
+            )
+            file_path.write_text(
+                build_isd_records(range(1, 9)),
+                encoding="ascii",
+            )
+
+            with self.assertRaisesRegex(
+                ValueError,
+                "September, October, November, December",
+            ):
+                validate_isd_contents(
+                    file_path,
+                    usaf="722510",
+                    wban="12924",
+                    year=2024,
+                )
 
     def test_rejects_isd_lite_data(self):
         with TemporaryDirectory() as temporary_directory:

@@ -13,6 +13,12 @@ ISD_BASE_URL = (
     "https://www.ncei.noaa.gov/pub/data/noaa"
 )
 
+MONTH_NAMES = (
+    "January", "February", "March", "April",
+    "May", "June", "July", "August",
+    "September", "October", "November", "December",
+)
+
 
 def load_isd_filenames(year):
     """Return every full ISD filename listed for one year."""
@@ -124,17 +130,25 @@ def validate_isd_contents(
     wban,
     year,
 ):
-    """Confirm that an extracted file contains the expected full ISD data."""
+    """Confirm that an extracted file holds a full year of ISD data."""
     file_path = Path(file_path)
 
     with file_path.open(
         mode="r",
         encoding="ascii",
     ) as isd_file:
-        first_record = (
-            isd_file.readline()
-            .rstrip("\r\n")
+        records = [
+            line.rstrip("\r\n")
+            for line in isd_file
+            if line.strip()
+        ]
+
+    if not records:
+        raise ValueError(
+            f"Prepared surface file is empty: {file_path.name}"
         )
+
+    first_record = records[0]
 
     try:
         variable_character_count = int(
@@ -175,7 +189,40 @@ def validate_isd_contents(
             f"and year {expected_year}: {file_path.name}"
         )
 
+    # ISD stopped updating in August 2025, so a file can exist but
+    # cover only part of the year.
+    months_with_data = {
+        int(record[19:21])
+        for record in records
+        if record[15:19] == expected_year
+    }
+
+    check_all_months_present(
+        months_with_data,
+        file_path,
+    )
+
     return file_path
+
+
+def check_all_months_present(
+    months_with_data,
+    file_path,
+):
+    """Raise an error naming any month with no observations."""
+    missing_months = sorted(
+        set(range(1, 13)) - set(months_with_data)
+    )
+
+    if missing_months:
+        month_names = ", ".join(
+            MONTH_NAMES[month - 1]
+            for month in missing_months
+        )
+        raise ValueError(
+            f"Surface file has no observations for "
+            f"{month_names}: {Path(file_path).name}"
+        )
 
 
 def download_isd_file(
