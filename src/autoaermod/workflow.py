@@ -259,17 +259,27 @@ def download_site_terrain(
     return bounding_box, terrain_file_details
 
 
-if __name__ == "__main__":
-    # Shared temporary inputs
-    facility_coordinates = (
-        27.77,
-        -97.50,
+def prepare_site_inputs(
+    facility_coordinates,
+    year,
+    output_directory,
+    surface_station_count=2,
+    upper_air_station_count=1,
+    terrain_distance_km=75,
+):
+    """Download, extract, and validate every input for one site."""
+    # Raw archives stay at the top level; AERMET and terrain get subfolders.
+    download_directory = Path(output_directory)
+
+    aermet_directory = (
+        download_directory
+        / "AERMET"
     )
-    year = 2024
-    surface_station_count = 2
-    upper_air_station_count = 1
-    # Use 5 km while testing; the intended full distance is 75 km.
-    terrain_distance_km = 5
+
+    terrain_directory = (
+        download_directory
+        / "terrain"
+    )
 
     # Load the source-specific station inventories.
     surface_stations = load_surface_stations(
@@ -298,22 +308,6 @@ if __name__ == "__main__":
             year,
             surface_station_count,
         )
-    )
-
-    # This raw download folder will later become the site output folder.
-    download_directory = (
-        Path(__file__).parent
-        / "downloads"
-    )
-
-    aermet_directory = (
-        download_directory
-        / "AERMET"
-    )
-
-    terrain_directory = (
-        download_directory
-        / "terrain"
     )
 
     downloaded_upper_air_stations = (
@@ -371,17 +365,27 @@ if __name__ == "__main__":
         )
     )
 
+    return {
+        "skipped_surface_stations": skipped_stations,
+        "surface_stations": prepared_surface_stations,
+        "upper_air_stations": prepared_upper_air_stations,
+        "terrain_bounding_box": terrain_bounding_box,
+        "terrain_files": terrain_file_details,
+    }
 
+
+def print_site_summary(site_inputs, year):
+    """Print what was selected and where each file was saved."""
     print("\nSurface stations:")
 
-    for station in skipped_stations:
+    for station in site_inputs["skipped_surface_stations"]:
         print(
             f"Skipped {station['station_name']}, "
             f"{station['state']}: "
             f"no full ISD file for {year}"
         )
 
-    for station in prepared_surface_stations:
+    for station in site_inputs["surface_stations"]:
         print(
             f"{station['rank']}. "
             f"{station['station_name']}, "
@@ -403,7 +407,7 @@ if __name__ == "__main__":
 
     print("\nUpper-air stations:")
 
-    for station in prepared_upper_air_stations:
+    for station in site_inputs["upper_air_stations"]:
         print(
             f"{station['rank']}. "
             f"{station['station_name']}: "
@@ -434,9 +438,9 @@ if __name__ == "__main__":
         "(west, south, east, north):"
     )
 
-    print(terrain_bounding_box)
+    print(site_inputs["terrain_bounding_box"])
 
-    for file_details in terrain_file_details:
+    for file_details in site_inputs["terrain_files"]:
         print(
             f"File: "
             f"{file_details['file_path'].name}"
@@ -458,3 +462,31 @@ if __name__ == "__main__":
             f"Compression: "
             f"{file_details['compression']}"
         )
+
+
+if __name__ == "__main__":
+    # Temporary inputs until the command-line interface supplies them.
+    facility_coordinates = (
+        27.77,
+        -97.50,
+    )
+    year = 2024
+
+    # Save into the folder the command is run from, never inside the
+    # installed package.
+    output_directory = (
+        Path.cwd()
+        / "downloads"
+    )
+
+    site_inputs = prepare_site_inputs(
+        facility_coordinates,
+        year,
+        output_directory,
+        surface_station_count=2,
+        upper_air_station_count=1,
+        # Use 5 km while testing; the intended full distance is 75 km.
+        terrain_distance_km=5,
+    )
+
+    print_site_summary(site_inputs, year)

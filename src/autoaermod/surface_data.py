@@ -195,7 +195,7 @@ if __name__ == "__main__":
         year=2024,
     )
     download_directory = (
-        Path(__file__).parent
+        Path.cwd()
         / "downloads"
     )
 

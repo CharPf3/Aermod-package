@@ -116,7 +116,7 @@ if __name__ == "__main__":
         distance_km=test_distance_km,
     )
     download_directory = (
-        Path(__file__).parent
+        Path.cwd()
         / "downloads"
         / "terrain_test"
     )
