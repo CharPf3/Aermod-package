@@ -228,6 +228,49 @@ class PromptTests(unittest.TestCase):
         )
 
 
+@patch("autoaermod.cli.sys.stdin.isatty", return_value=True)
+class ChangeAnswersTests(unittest.TestCase):
+    @patch("autoaermod.cli.download_site_inputs", return_value=FAKE_SITE_INPUTS)
+    @patch("autoaermod.cli.plan_site_inputs", return_value=FAKE_PLAN)
+    def test_fixes_one_answer_and_keeps_the_rest(
+        self,
+        mock_plan,
+        mock_download,
+        mock_isatty,
+    ):
+        # Typed 1 surface station by mistake, then changed it to 2.
+        answers = [
+            "Plant", "27.77", "-97.50", "2024", "10", "1", "1",
+            "c",
+            "", "", "", "", "", "2", "",
+            "y",
+        ]
+        prompts = []
+
+        def fake_input(prompt):
+            prompts.append(prompt)
+            return answers.pop(0)
+
+        with (
+            TemporaryDirectory() as temporary_directory,
+            patch("builtins.input", side_effect=fake_input),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            exit_code = cli.main(["--output", temporary_directory])
+
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(answers, [])
+        self.assertEqual(
+            [call.args for call in mock_plan.call_args_list],
+            [
+                ((27.77, -97.50), 2024, 2024, 1, 1),
+                ((27.77, -97.50), 2024, 2024, 2, 1),
+            ],
+        )
+        self.assertIn("Number of surface stations (Enter for 1): ", prompts)
+        mock_download.assert_called_once()
+
+
 class OutputFolderTests(unittest.TestCase):
     def test_names_folder_after_site_or_coordinates(self):
         settings = {

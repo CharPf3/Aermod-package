@@ -293,8 +293,43 @@ def ask(prompt, parse, default=None):
             print(f"  {error}")
 
 
-def collect_settings(arguments, surface_stations, interactive):
-    """Combine command-line options with answers to prompts."""
+def ask_again(label, parse, previous=None, shown=None):
+    """Ask a question, offering an earlier answer as the Enter default."""
+    if previous is None:
+        return ask(f"{label}: ", parse)
+
+    return ask(
+        f"{label} (Enter for {shown or previous}): ",
+        parse,
+        default=previous,
+    )
+
+
+def collect_settings(
+    arguments,
+    surface_stations,
+    interactive,
+    previous=None,
+):
+    """Combine command-line options with answers to prompts.
+
+    With previous settings, every question is asked again with the
+    earlier answer as the default, so only a mistake needs retyping.
+    """
+    if previous is not None:
+        arguments = argparse.Namespace(**{
+            **vars(arguments),
+            "site": None,
+            "lat": None,
+            "lon": None,
+            "years": None,
+            "terrain_radius_km": None,
+            "surface_stations": None,
+            "upper_air_stations": None,
+        })
+
+    previous = previous or {}
+
     if not interactive:
         missing = [
             option
@@ -318,17 +353,30 @@ def collect_settings(arguments, surface_stations, interactive):
     site = arguments.site
 
     if site is None and interactive:
-        site = input("Site name (optional, Enter to skip): ").strip()
+        if previous.get("site"):
+            site = input(
+                f"Site name (Enter for {previous['site']}): "
+            ).strip() or previous["site"]
+        else:
+            site = input("Site name (optional, Enter to skip): ").strip()
 
     latitude = arguments.lat
     longitude = arguments.lon
 
     while True:
         if latitude is None:
-            latitude = ask("Facility latitude: ", parse_latitude)
+            latitude = ask_again(
+                "Facility latitude",
+                parse_latitude,
+                previous.get("latitude"),
+            )
 
         if longitude is None:
-            longitude = ask("Facility longitude: ", parse_longitude)
+            longitude = ask_again(
+                "Facility longitude",
+                parse_longitude,
+                previous.get("longitude"),
+            )
 
         try:
             check_coverage(latitude, longitude, surface_stations)
@@ -360,24 +408,37 @@ def collect_settings(arguments, surface_stations, interactive):
             latitude = arguments.lat
             longitude = arguments.lon
 
-    first_year, last_year = arguments.years or ask(
-        "Years (e.g. 2020-2024): ",
-        parse_years,
-    )
+    if previous:
+        previous_years = (previous["first_year"], previous["last_year"])
+        first_year, last_year = ask_again(
+            "Years",
+            parse_years,
+            previous_years,
+            format_years(*previous_years),
+        )
+    else:
+        first_year, last_year = arguments.years or ask(
+            "Years (e.g. 2020-2024): ",
+            parse_years,
+        )
 
-    terrain_radius_km = arguments.terrain_radius_km or ask(
-        "Terrain radius around the facility, in km: ",
+    terrain_radius_km = arguments.terrain_radius_km or ask_again(
+        "Terrain radius around the facility, in km",
         parse_radius_km,
+        previous.get("terrain_radius_km"),
+        f"{previous.get('terrain_radius_km', 0):g}",
     )
 
-    surface_station_count = arguments.surface_stations or ask(
-        "Number of surface stations: ",
+    surface_station_count = arguments.surface_stations or ask_again(
+        "Number of surface stations",
         parse_station_count,
+        previous.get("surface_station_count"),
     )
 
-    upper_air_station_count = arguments.upper_air_stations or ask(
-        "Number of upper-air stations: ",
+    upper_air_station_count = arguments.upper_air_stations or ask_again(
+        "Number of upper-air stations",
         parse_station_count,
+        previous.get("upper_air_station_count"),
     )
 
     settings = {
@@ -505,10 +566,23 @@ def write_run_summary(settings, site_inputs):
     return summary_path
 
 
-def confirm(prompt):
-    answer = input(prompt).strip().lower()
+def ask_to_download():
+    """Return "yes", "no", or "change" (to fix an earlier answer)."""
+    choices = {
+        "": "yes", "y": "yes", "yes": "yes",
+        "n": "no", "no": "no",
+        "c": "change", "change": "change",
+    }
 
-    return answer in ("", "y", "yes")
+    while True:
+        answer = input(
+            "Download? Y = yes, n = no, c = change answers: "
+        ).strip().lower()
+
+        if answer in choices:
+            return choices[answer]
+
+        print("  please answer y, n, or c")
 
 
 def main(argv=None):
@@ -524,27 +598,50 @@ def main(argv=None):
             interactive,
         )
 
-        print("\nChecking which stations have data...")
-        plan = plan_site_inputs(
-            (settings["latitude"], settings["longitude"]),
-            settings["first_year"],
-            settings["last_year"],
-            settings["surface_station_count"],
-            settings["upper_air_station_count"],
-            surface_format=settings["surface_format"],
-        )
+        while True:
+            print("\nChecking which stations have data...")
 
-        print()
-        print("\n".join(plan_lines(plan, settings)))
-        print()
+            try:
+                plan = plan_site_inputs(
+                    (settings["latitude"], settings["longitude"]),
+                    settings["first_year"],
+                    settings["last_year"],
+                    settings["surface_station_count"],
+                    settings["upper_air_station_count"],
+                    surface_format=settings["surface_format"],
+                )
+            except ValueError as error:
+                # At a prompt, a mistyped answer can be fixed instead
+                # of starting over.
+                if not interactive:
+                    raise
 
-        if (
-            interactive
-            and not arguments.yes
-            and not confirm("Download? [Y/n] ")
-        ):
-            print("Nothing downloaded.")
-            return 0
+                print(f"  {error}")
+                answer = "change"
+            else:
+                print()
+                print("\n".join(plan_lines(plan, settings)))
+                print()
+
+                if not interactive or arguments.yes:
+                    break
+
+                answer = ask_to_download()
+
+            if answer == "yes":
+                break
+
+            if answer == "no":
+                print("Nothing downloaded.")
+                return 0
+
+            print("\nPress Enter to keep an answer, or type a new one.")
+            settings = collect_settings(
+                arguments,
+                surface_stations,
+                interactive,
+                previous=settings,
+            )
 
         print("Downloading and checking files...")
         site_inputs = download_site_inputs(
