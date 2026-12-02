@@ -289,6 +289,7 @@ def prepare_site_inputs(
     upper_air_stations = load_upper_air_stations(
         UPPER_AIR_STATION_FILE,
         year,
+        year,
     )
 
     # Both station types use the same distance-ranking function.
