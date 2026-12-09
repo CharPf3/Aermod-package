@@ -15,6 +15,12 @@ dependencies = [
     "seamless-3dep>=0.5",
 ]
 
+[project.optional-dependencies]
+# Installed by `pip install -e ".[dev]"` to run the tests.
+dev = [
+    "pytest>=8",
+]
+
 [project.scripts]
 autoaermod = "autoaermod.cli:main"
 
