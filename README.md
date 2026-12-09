@@ -188,9 +188,13 @@ pytest
 ```
 
 58 tests and 30 subtests, no network needed: downloads and NOAA directory
-listings are stubbed. They import the installed package rather than
-`src/`, so install first and a packaging mistake shows up as a test
-failure.
+listings are stubbed. They import `autoaermod` the way a user would, so
+the package has to be installed before they run.
+
+Worth knowing: an editable install reads the station lists straight from
+`src/`, so it cannot catch a packaging mistake. A plain `pip install .`
+into an empty environment can, which is the check to run before tagging
+a release.
 
 Version 2 ideas are parked in `V2_IDEAS.md`.
 
