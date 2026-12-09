@@ -1,5 +1,7 @@
-"""Load NOAA IGRA upper-air station metadata."""
+"""Load NOAA IGRA upper-air stations and split their data by year."""
 
+from contextlib import ExitStack
+import io
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -18,10 +20,12 @@ IGRA_DATA_BASE_URL = (
 
 def load_upper_air_stations(
     file_path,
-    year,
+    first_year,
+    last_year,
 ):
-    """Load U.S. IGRA stations whose records include the requested year."""
-    year = int(year)
+    """Load U.S. IGRA stations whose records span the requested years."""
+    first_year = int(first_year)
+    last_year = int(last_year)
     stations = []
 
     with file_path.open(
@@ -45,7 +49,10 @@ def load_upper_air_stations(
             )
 
             # Period-of-record filtering happens before distance ranking.
-            if not start_year <= year <= end_year:
+            if not (
+                start_year <= first_year
+                and last_year <= end_year
+            ):
                 continue
 
             station = {
@@ -60,8 +67,14 @@ def load_upper_air_stations(
                     line[31:37]
                 ),
                 "state": line[38:40].strip(),
+                # "PITTSBURGH/GREATER PITTSBURGH" becomes "Pittsburgh";
+                # the state is kept separately, as for surface stations.
                 "station_name": (
-                    line[41:71].strip()
+                    line[41:71]
+                    .split("/")[0]
+                    .split(";")[0]
+                    .strip()
+                    .title()
                 ),
                 "start_year": start_year,
                 "end_year": end_year,
@@ -137,6 +150,99 @@ def validate_upper_air_download(file_path):
     return file_path
 
 
+def extract_upper_air_years(
+    archive_path,
+    igra_id,
+    year_paths,
+):
+    """Split an IGRA archive into one file per requested year.
+
+    IGRA archives hold a station's whole period of record, so only
+    the requested years are written. Returns soundings per year.
+    """
+    archive_path = Path(archive_path)
+    expected_station = str(igra_id).strip().upper()
+    year_paths = {
+        int(year): Path(path)
+        for year, path in year_paths.items()
+    }
+    sounding_counts = dict.fromkeys(year_paths, 0)
+    last_year = max(year_paths)
+
+    with ZipFile(archive_path) as archive:
+        files = [
+            member
+            for member in archive.infolist()
+            if not member.is_dir()
+        ]
+
+        if len(files) != 1:
+            raise ValueError(
+                "ZIP archive must contain exactly one file"
+            )
+
+        with ExitStack() as stack:
+            source = io.TextIOWrapper(
+                stack.enter_context(archive.open(files[0])),
+                encoding="ascii",
+            )
+
+            destinations = {}
+
+            for year, path in year_paths.items():
+                path.parent.mkdir(
+                    parents=True,
+                    exist_ok=True,
+                )
+                destinations[year] = stack.enter_context(
+                    path.open(
+                        mode="w",
+                        encoding="ascii",
+                        newline="",
+                    )
+                )
+
+            destination = None
+
+            # Each sounding starts with a header line such as
+            # "#USM00072251 2024 01 01 00 ..." followed by its levels.
+            for line in source:
+                if line.startswith("#"):
+                    if line[1:12] != expected_station:
+                        raise ValueError(
+                            f"Upper-air archive does not match "
+                            f"{expected_station}: {archive_path.name}"
+                        )
+
+                    year = int(line[13:17])
+
+                    # Soundings are stored in time order.
+                    if year > last_year:
+                        break
+
+                    destination = destinations.get(year)
+
+                    if destination is not None:
+                        sounding_counts[year] += 1
+
+                if destination is not None:
+                    destination.write(line)
+
+    missing_years = [
+        str(year)
+        for year, count in sorted(sounding_counts.items())
+        if count == 0
+    ]
+
+    if missing_years:
+        raise ValueError(
+            f"Upper-air archive has no soundings for "
+            f"{', '.join(missing_years)}: {archive_path.name}"
+        )
+
+    return sounding_counts
+
+
 def validate_upper_air_contents(
     file_path,
     igra_id,
@@ -172,6 +278,7 @@ if __name__ == "__main__":
     upper_air_stations = (
         load_upper_air_stations(
             UPPER_AIR_STATION_FILE,
+            year,
             year,
         )
     )

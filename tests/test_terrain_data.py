@@ -4,7 +4,7 @@ import unittest
 
 from geopy.distance import geodesic
 
-from terrain_data import (
+from autoaermod.terrain_data import (
     create_terrain_bounding_box,
     download_terrain_data,
     inspect_terrain_file,

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autoaermod"
+version = "0.1.0"
+description = "Collect weather-station and terrain inputs for EPA AERMOD air-dispersion modeling."
+# seamless-3dep, used for terrain downloads, requires Python 3.12 or newer.
+requires-python = ">=3.12"
+dependencies = [
+    "geopy>=2.4",
+    "rasterio>=1.4",
+    "requests>=2.31",
+    "seamless-3dep>=0.5",
+]
+
+[project.optional-dependencies]
+# Installed by `pip install -e ".[dev]"` to run the tests.
+dev = [
+    "pytest>=8",
+]
+
+[project.scripts]
+autoaermod = "autoaermod.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+# The station lists are not Python files, so they must be listed here
+# or they are left out of the installed package.
+[tool.setuptools.package-data]
+autoaermod = ["station_data/*"]

@@ -4,3 +4,14 @@ downloads/
 # Files Python creates automatically
 __pycache__/
 *.pyc
+
+# Files pip and build tools create
+*.egg-info/
+build/
+dist/
+
+# Output from the tutorial notebook
+notebooks/tutorial_run/
+
+# Jupyter autosaves
+.ipynb_checkpoints/

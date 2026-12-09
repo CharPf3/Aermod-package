@@ -1,16 +1,30 @@
-"""Locate NOAA full ISD/ISHD files using a WBAN code and year."""
+"""Locate and check NOAA hourly surface files in GHCNh or full ISD format."""
 
+import csv
 import gzip
 import re
 from pathlib import Path
 
 import requests
 
-from file_download import download_file
+from .file_download import download_file
 
 
 ISD_BASE_URL = (
     "https://www.ncei.noaa.gov/pub/data/noaa"
+)
+
+# GHCNh replaced ISD in August 2025 and also covers earlier years.
+GHCNH_BASE_URL = (
+    "https://www.ncei.noaa.gov/oa/"
+    "global-historical-climatology-network/"
+    "hourly/access/by-year"
+)
+
+MONTH_NAMES = (
+    "January", "February", "March", "April",
+    "May", "June", "July", "August",
+    "September", "October", "November", "December",
 )
 
 
@@ -78,6 +92,89 @@ def find_isd_file(
     return filename, file_url
 
 
+def build_ghcnh_file(
+    ghcnh_id,
+    year,
+):
+    """Return the GHCNh filename and URL for one station and year."""
+    ghcnh_id = str(ghcnh_id).strip().upper()
+    year = str(year)
+
+    filename = (
+        f"GHCNh_{ghcnh_id}_{year}.psv"
+    )
+
+    file_url = (
+        f"{GHCNH_BASE_URL}/"
+        f"{year}/psv/"
+        f"{filename}"
+    )
+
+    return filename, file_url
+
+
+def validate_ghcnh_contents(
+    file_path,
+    ghcnh_id,
+    year,
+):
+    """Confirm that a GHCNh file holds a full year for one station."""
+    file_path = Path(file_path)
+    expected_station = str(ghcnh_id).strip().upper()
+    expected_year = str(year)
+
+    with file_path.open(
+        mode="r",
+        newline="",
+        encoding="utf-8",
+    ) as ghcnh_file:
+        # GHCNh files are pipe-delimited with a header row.
+        reader = csv.DictReader(
+            ghcnh_file,
+            delimiter="|",
+        )
+
+        required_columns = {"STATION", "Year", "Month"}
+
+        if not required_columns.issubset(
+            reader.fieldnames or []
+        ):
+            raise ValueError(
+                f"Surface file is not in GHCNh format: "
+                f"{file_path.name}"
+            )
+
+        months_with_data = set()
+
+        for row in reader:
+            if (
+                row["STATION"] != expected_station
+                or row["Year"] != expected_year
+            ):
+                raise ValueError(
+                    f"Surface file does not match station "
+                    f"{expected_station} and year "
+                    f"{expected_year}: {file_path.name}"
+                )
+
+            months_with_data.add(
+                int(row["Month"])
+            )
+
+    if not months_with_data:
+        raise ValueError(
+            f"Surface file contains no observations: "
+            f"{file_path.name}"
+        )
+
+    check_all_months_present(
+        months_with_data,
+        file_path,
+    )
+
+    return file_path
+
+
 def validate_isd_download(file_path):
     """Confirm that a downloaded ISD file is a usable gzip file."""
     file_path = Path(file_path)
@@ -124,17 +221,25 @@ def validate_isd_contents(
     wban,
     year,
 ):
-    """Confirm that an extracted file contains the expected full ISD data."""
+    """Confirm that an extracted file holds a full year of ISD data."""
     file_path = Path(file_path)
 
     with file_path.open(
         mode="r",
         encoding="ascii",
     ) as isd_file:
-        first_record = (
-            isd_file.readline()
-            .rstrip("\r\n")
+        records = [
+            line.rstrip("\r\n")
+            for line in isd_file
+            if line.strip()
+        ]
+
+    if not records:
+        raise ValueError(
+            f"Prepared surface file is empty: {file_path.name}"
         )
+
+    first_record = records[0]
 
     try:
         variable_character_count = int(
@@ -175,7 +280,40 @@ def validate_isd_contents(
             f"and year {expected_year}: {file_path.name}"
         )
 
+    # ISD stopped updating in August 2025, so a file can exist but
+    # cover only part of the year.
+    months_with_data = {
+        int(record[19:21])
+        for record in records
+        if record[15:19] == expected_year
+    }
+
+    check_all_months_present(
+        months_with_data,
+        file_path,
+    )
+
     return file_path
+
+
+def check_all_months_present(
+    months_with_data,
+    file_path,
+):
+    """Raise an error naming any month with no observations."""
+    missing_months = sorted(
+        set(range(1, 13)) - set(months_with_data)
+    )
+
+    if missing_months:
+        month_names = ", ".join(
+            MONTH_NAMES[month - 1]
+            for month in missing_months
+        )
+        raise ValueError(
+            f"Surface file has no observations for "
+            f"{month_names}: {Path(file_path).name}"
+        )
 
 
 def download_isd_file(
@@ -195,7 +333,7 @@ if __name__ == "__main__":
         year=2024,
     )
     download_directory = (
-        Path(__file__).parent
+        Path.cwd()
         / "downloads"
     )
 
