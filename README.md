@@ -25,6 +25,19 @@ them.
 
 ## Install
 
+If you only want to use the tool:
+
+```
+python -m venv venv
+venv\Scripts\activate
+pip install "git+https://github.com/CharPf3/Aermod-package.git@v0.1.0"
+```
+
+On macOS or Linux the second line is `source venv/bin/activate`. Drop
+the `@v0.1.0` to install whatever is on `main` instead.
+
+If you want the tests and the tutorial notebook too, clone it:
+
 ```
 git clone https://github.com/CharPf3/Aermod-package.git
 cd Aermod-package
@@ -32,8 +45,6 @@ python -m venv venv
 venv\Scripts\activate
 pip install .
 ```
-
-On macOS or Linux the third line is `source venv/bin/activate`.
 
 The virtual environment is worth the extra two lines here: `rasterio` and
 `seamless-3dep` bring their own compiled geospatial libraries, and
